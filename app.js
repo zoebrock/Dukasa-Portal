@@ -1229,8 +1229,13 @@ const outstandingMC = sick.find(s =>
   // Build break history lines for display
   const breakHistory = breakSessions.filter(s=>s.end).map(s=>`${s.start.time}–${s.end.time}`).join(', ');
 
-// Build the banner — shown when on break OR when there are completed breaks
-let breakBanner = '';
+// Break status is rendered INSIDE the "Today's shift" card (as a divided
+// sub-section), not as its own separate floating card — it's a state of
+// today's shift, not an independent feature. Built here, consumed below
+// by todayCard. The #break-timer-banner / #break-elapsed /
+// #break-remaining-label ids are kept as-is since the live countdown timer
+// elsewhere on the page targets them directly.
+let breakInline = '';
 
 if (onBreak && activeBreak) {
   const bs = activeBreak.start;
@@ -1243,87 +1248,32 @@ if (onBreak && activeBreak) {
 
   const startTimeLabel = bs.time || '';
 
-  breakBanner = `
-    <div
-      id="break-timer-banner"
-      class="break-card fade-in-up"
-      data-start="${startIso || ''}"
-      data-total="${remainingMins}"
-    >
-      <div class="break-title">
-        ☕ On Break${startTimeLabel ? ' · started ' + startTimeLabel : ''}
-      </div>
-
-      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:8px">
-        <div>
-          <div
-            id="break-elapsed"
-            class="break-main"
-            style="margin-bottom:2px"
-          >
-            00:00
-          </div>
-
-          <div class="break-sub">
-            elapsed
-          </div>
+  breakInline = `
+    <div id="break-timer-banner" class="break-inline" data-start="${startIso || ''}" data-total="${remainingMins}">
+      <div class="break-inline-row">
+        <span class="status-icon status-icon-amber">☕</span>
+        <div class="status-body">
+          <div class="status-title">On break${startTimeLabel ? ' · started ' + startTimeLabel : ''}</div>
+          <div class="status-sub"><span id="break-elapsed">00:00</span> elapsed</div>
         </div>
-
-        <div
-          id="break-remaining-label"
-          class="badge badge-amber"
-        >
-          ${
-            remainingMins > 0
-              ? remainingMins + ' min remaining'
-              : 'Break time used'
-          }
-        </div>
+        <span id="break-remaining-label" class="badge badge-amber">${remainingMins > 0 ? remainingMins + ' min left' : 'Time used'}</span>
       </div>
-
-      ${
-        breakHistory
-          ? `
-          <div class="break-sub" style="margin-bottom:6px">
-            Previous: ${breakHistory}
-          </div>
-        `
-          : ''
-      }
-
-      <div class="small-muted">
-        Clock back in at the Dukasa Time Clock when ready.
-      </div>
+      ${breakHistory ? `<div class="break-sub" style="margin-top:6px">Previous: ${breakHistory}</div>` : ''}
     </div>
   `;
 
 } else if (!onBreak && breakSessions.length > 0 && todayShift) {
 
-  breakBanner = `
-    <div class="break-card fade-in-up">
-
-      <div class="break-title">
-        Break
+  breakInline = `
+    <div class="break-inline">
+      <div class="break-inline-row">
+        <span class="status-icon ${hasBreakLeft ? 'status-icon-purple' : 'status-icon-amber'}">☕</span>
+        <div class="status-body">
+          <div class="status-title">Break</div>
+          <div class="status-sub">Used ${usedBreakMins} of ${breakInfo.total} min${breakHistory ? ' · ' + breakHistory : ''}</div>
+        </div>
+        <span class="badge ${hasBreakLeft ? 'badge-purple' : 'badge-amber'}">${remainingMins} min left</span>
       </div>
-
-      <div class="break-main">
-        ${remainingMins} min remaining
-      </div>
-
-      <div class="break-sub">
-        Used ${usedBreakMins} of ${breakInfo.total} min
-      </div>
-
-      ${
-        breakHistory
-          ? `
-          <div class="break-sub" style="margin-top:8px">
-            ${breakHistory}
-          </div>
-        `
-          : ''
-      }
-
     </div>
   `;
 }
@@ -1364,6 +1314,7 @@ const h = shiftHrs(todayShift);
     `).join('')}
   </div>
 ` : ''}
+      ${breakInline ? `<div class="card-divider"></div>${breakInline}` : ''}
     </div>`;
   } else if (todaySick) {
     todayCard=`<div class="card card-compact card-red status-row"><span class="status-icon status-icon-red">🤒</span><span class="status-title">Sick day recorded today</span></div>`;
@@ -1395,14 +1346,14 @@ const h = shiftHrs(todayShift);
     })
     .sort((a,b)=>(a.date||"").localeCompare(b.date||""));
 
-  const annSection = `
+  const annSection = activeAnns.length ? `
     <div class="section-label" style="display:flex;align-items:center;gap:6px">
       <span>📣 Announcements</span>
-      ${activeAnns.length ? `<span class="count-pill">${activeAnns.length}</span>` : ''}
+      <span class="count-pill">${activeAnns.length}</span>
       <span class="section-link" onclick="window.nav('announcements')">View all ›</span>
     </div>
     <div class="info-grid" style="margin-bottom:4px">
-      ${activeAnns.length ? activeAnns.slice(0,1).map(a=>{
+      ${activeAnns.slice(0,1).map(a=>{
         const annDate = a.date && String(a.date).match(/^\d{4}-\d{2}-\d{2}$/) ? a.date : null;
         const dateObj = annDate ? new Date(annDate+'T00:00:00') : null;
         const dateLabel = dateObj ? dateObj.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'}) : (a.date||'');
@@ -1416,8 +1367,8 @@ const h = shiftHrs(todayShift);
           </div>
           <div class="list-chevron">›</div>
         </div>`;
-      }).join('') : `<div class="helper-note">No active announcements right now.</div>`}
-    </div>`;
+      }).join('')}
+    </div>` : '';
 
   // ── TEAM MEETINGS ─────────────────────────────────────────────
   // Home only teases a RECENT or unread meeting note (last 14 days, or
@@ -1435,14 +1386,14 @@ const h = shiftHrs(todayShift);
     return mDate && mDate >= addDays(td, -MEETING_RECENCY_DAYS);
   });
 
-  const meetingSection = `
+  const meetingSection = recentMeetingNotes.length ? `
     <div class="section-label" style="display:flex;align-items:center;gap:6px">
       <span>📋 Team Meetings</span>
       ${unackedCount ? `<span class="count-pill count-pill-red">${unackedCount} to read</span>` : ''}
       <span class="section-link" onclick="window.nav('teammeetings')">View all ›</span>
     </div>
     <div class="info-grid" style="margin-bottom:4px">
-      ${recentMeetingNotes.length ? recentMeetingNotes.slice(0,1).map(m=>{
+      ${recentMeetingNotes.slice(0,1).map(m=>{
         const mDate = m.meetingDate || m.meeting_date;
         const dateLabel = mDate ? FDS(mDate) : '';
         const isUnacked = !myAckedNoteIds.has(String(m.id));
@@ -1453,21 +1404,21 @@ const h = shiftHrs(todayShift);
           </div>
           <div class="list-chevron">›</div>
         </div>`;
-      }).join('') : `<div class="helper-note">No new meeting notes.</div>`}
-    </div>`;
+      }).join('')}
+    </div>` : '';
 
   // ── TEAM CALENDAR ─────────────────────────────────────────────
   const upcomingEvents = myCalendarEvents_()
     .filter(e => (e.endDate || e.date) >= td)
     .sort((a,b)=>(a.date||"").localeCompare(b.date||""));
 
-  const calSection = `
+  const calSection = upcomingEvents.length ? `
     <div class="section-label" style="display:flex;align-items:center;gap:6px">
       <span>📅 Team Calendar</span>
       <span class="section-link" onclick="window.nav('calendar')">View all ›</span>
     </div>
     <div class="info-grid" style="margin-bottom:4px">
-      ${upcomingEvents.length ? upcomingEvents.slice(0,1).map(e=>{
+      ${upcomingEvents.slice(0,1).map(e=>{
         const dateLabel = e.date ? FDS(e.date) : '';
         const isToday = e.date===td;
         const isTomorrow = e.date===addDays(td,1);
@@ -1479,8 +1430,16 @@ const h = shiftHrs(todayShift);
           </div>
           <div class="list-chevron">›</div>
         </div>`;
-      }).join('') : `<div class="helper-note">No upcoming events.</div>`}
-    </div>`;
+      }).join('')}
+    </div>` : '';
+
+  // When none of the three teaser sections have anything live, a single
+  // quiet line replaces three empty headers+links — "nothing to show" is
+  // one fact, not three near-identical placeholders.
+  const allTeasersEmpty = !annSection && !meetingSection && !calSection;
+  const teaserCaughtUpLine = allTeasersEmpty
+    ? `<div class="helper-note" style="text-align:center;padding:4px 0 2px">You're all caught up — no announcements, meeting notes or events right now.</div>`
+    : '';
 
   const week = Array.from({length:7},(_,i)=>{
     const ds=addDays(ws,i); const d=new Date(ds+'T00:00:00');
@@ -1574,18 +1533,10 @@ ${outstandingMC ? `
     <button class="btn btn-primary" onclick="openMC('${esc(outstandingMC.id)}','${esc(outstandingMC.date)}')">Upload medical certificate</button>
   </div>
 ` : ''}
-${breakBanner}
-  <div class="card card-purple card-action status-row" onclick="window.nav('uniform')">
-    <span class="status-icon status-icon-purple">🧺</span>
-    <div class="status-body">
-      <div class="status-title">Order uniform</div>
-      <div class="status-sub">Scrubs, jumpers, lab coats — submit an order any time.</div>
-    </div>
-    <span class="status-chevron">›</span>
-  </div>
 ${annSection}
     ${meetingSection}
     ${calSection}
+    ${teaserCaughtUpLine}
     <div class="section-label">This week at a glance</div>
     <div class="week-strip">
       ${week.map(d=>`
@@ -1612,6 +1563,10 @@ ${annSection}
           <div class="list-meta">${isNaN(hrs)?'':hrs.toFixed(1)+'h'}</div>
         </div>`;
       }).join(''):'<div class="helper-note">No upcoming shifts scheduled.</div>'}
+    </div>
+    <div class="quiet-link-row" onclick="window.nav('uniform')">
+      <span>🧺 Order uniform</span>
+      <span class="status-chevron">›</span>
     </div>`;
 
 }

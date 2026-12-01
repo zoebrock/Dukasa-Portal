@@ -58,6 +58,28 @@ function isMyEmpId_(value) {
   return !!id && (state.empIds || []).some(x => normaliseId_(x) === id);
 }
 
+// Clock events get written through several different Supabase insert
+// shapes depending on which variant the Manager Portal's retry logic
+// happened to land on for a given row (the schema there is uncertain, so
+// it tries both `type` and `event_type` columns) — a row's type can end up
+// sitting in event_type instead of type. Reading only e.type (as this used
+// to) silently dropped those rows from a shift's break/clock state —
+// breaks never showing as active, clock in/out not registering — for
+// whichever staff happened to hit that insert variant.
+const CLOCK_TYPE_ALIASES_ = {
+  clockin:'clock-in', 'clock-in':'clock-in', in:'clock-in',
+  clockout:'clock-out', 'clock-out':'clock-out', out:'clock-out',
+  breakstart:'break-start', 'break-start':'break-start', breakin:'break-start', 'break-in':'break-start',
+  breakout:'break-end', 'break-out':'break-end', breakend:'break-end', 'break-end':'break-end'
+};
+function normaliseClockType_(value){
+  const raw = String(value || '').trim();
+  if(!raw) return '';
+  const dashed = raw.toLowerCase().replace(/[\s_]+/g, '-');
+  const compact = raw.toLowerCase().replace(/[\s_-]+/g, '');
+  return CLOCK_TYPE_ALIASES_[dashed] || CLOCK_TYPE_ALIASES_[compact] || dashed;
+}
+
 // Contiguous run of sick days (by calendar date) that `date` belongs to, for one
 // employee — mirrors the manager portal's grouping so one certificate can cover
 // a whole run of consecutive sick days instead of needing one per day.
@@ -319,7 +341,7 @@ async function getAllData() {
     ts: e.ts || e.timestamp || e.created_at || null,
     date: cleanDate_(e.date),
     time: cleanTime_(e.time),
-    type: String(e.type || '').trim()
+    type: normaliseClockType_(e.type || e.eventType || e.event_type || e.action || e.clockType || e.clock_type)
   }));
 
   const mappedLeaveRequests = (leaveRequests.data || []).map(l => ({

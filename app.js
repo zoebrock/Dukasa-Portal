@@ -1354,25 +1354,23 @@ if (onBreak && activeBreak) {
   if (todayShift) {
 const h = shiftHrs(todayShift);
     todayCard=`<div class="card card-purple">
-      <div style="font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#534AB7;margin-bottom:4px">Today's shift</div>
-      <div style="font-family:'DM Serif Display',Georgia,serif;font-size:1.9rem;letter-spacing:-.03em;color:#181816">${esc(todayShift.start)} – ${esc(todayShift.end)}</div>
+      <div style="font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--purple);margin-bottom:4px">Today's shift</div>
+      <div style="font-family:'DM Serif Display',Georgia,serif;font-size:1.9rem;letter-spacing:-.03em;color:var(--text)">${esc(todayShift.start)} – ${esc(todayShift.end)}</div>
       <div class="list-copy" style="margin-top:3px">${breakLine} · ${h.toFixed(1)} hrs</div>
       ${todayPartialLeaves.length ? `
-  <div style="margin-top:10px">
+  <div style="margin-top:10px;display:flex;flex-direction:column;gap:5px;align-items:flex-start">
     ${todayPartialLeaves.map(pl=>`
-      <div style="font-size:.82rem;font-weight:600;background:#FAECE7;color:#712B13;border-radius:10px;padding:6px 9px;margin-top:5px">
-        Partial leave - ${esc(pl.leaveType || pl.leave_type || pl.status || 'Leave')}: ${esc(pl.start)}–${esc(pl.end)}
-      </div>
+      <span class="badge badge-amber">Partial leave – ${esc(pl.leaveType || pl.leave_type || pl.status || 'Leave')}: ${esc(pl.start)}–${esc(pl.end)}</span>
     `).join('')}
   </div>
 ` : ''}
     </div>`;
   } else if (todaySick) {
-    todayCard=`<div class="card card-compact" style="border-color:rgba(163,45,45,.25);background:rgba(163,45,45,.06)"><span style="font-weight:600;color:#A32D2D">🤒 Sick day recorded today</span></div>`;
+    todayCard=`<div class="card card-compact card-red status-row"><span class="status-icon status-icon-red">🤒</span><span class="status-title">Sick day recorded today</span></div>`;
   } else if (todayLeave) {
-    todayCard=`<div class="card card-compact" style="border-color:rgba(15,110,86,.2);background:rgba(15,110,86,.06)"><span style="font-weight:600;color:#0F6E56">🏖 On approved leave today</span></div>`;
+    todayCard=`<div class="card card-compact card-green status-row"><span class="status-icon status-icon-green">🏖</span><span class="status-title">On approved leave today</span></div>`;
   } else if (isGrantedHoliday) {
-    todayCard=`<div class="card card-compact" style="border-color:rgba(24,95,165,.25);background:rgba(24,95,165,.06)"><span style="font-weight:600;color:#0C447C">🎉 Public holiday - paid leave: ${esc(todayHoliday.name)}</span></div>`;
+    todayCard=`<div class="card card-compact card-blue status-row"><span class="status-icon status-icon-blue">🎉</span><div class="status-body"><span class="status-title">Public holiday – paid leave</span><div class="status-sub">${esc(todayHoliday.name)}</div></div></div>`;
   } else {
     todayCard=`<div class="card card-compact"><span class="helper-note">No shift scheduled today.</span></div>`;
   }
@@ -1381,7 +1379,7 @@ const h = shiftHrs(todayShift);
   // they've been granted leave for it (e.g. so a casual rostered on knows to
   // expect it) — shown separately from the main status card above.
   const holidayBanner = (todayHoliday && !isGrantedHoliday)
-    ? `<div class="card card-compact" style="margin-top:8px;border-color:rgba(24,95,165,.2);background:rgba(24,95,165,.05)"><span style="font-weight:600;color:#0C447C;font-size:.85rem">🎉 Today is a public holiday: ${esc(todayHoliday.name)}</span></div>`
+    ? `<div class="card card-compact card-blue status-row"><span class="status-icon status-icon-blue">🎉</span><div class="status-body"><span class="status-title">Today is a public holiday</span><div class="status-sub">${esc(todayHoliday.name)}</div></div></div>`
     : '';
 
   // ── ANNOUNCEMENTS ──────────────────────────────────────────
@@ -1400,8 +1398,8 @@ const h = shiftHrs(todayShift);
   const annSection = `
     <div class="section-label" style="display:flex;align-items:center;gap:6px">
       <span>📣 Announcements</span>
-      ${activeAnns.length ? `<span style="font-size:10px;background:#534AB7;color:#fff;border-radius:10px;padding:1px 7px;font-weight:700">${activeAnns.length}</span>` : ''}
-      <span style="margin-left:auto;font-size:.78rem;font-weight:600;color:#534AB7;cursor:pointer" onclick="window.nav('announcements')">View all ›</span>
+      ${activeAnns.length ? `<span class="count-pill">${activeAnns.length}</span>` : ''}
+      <span class="section-link" onclick="window.nav('announcements')">View all ›</span>
     </div>
     <div class="info-grid" style="margin-bottom:4px">
       ${activeAnns.length ? activeAnns.slice(0,1).map(a=>{
@@ -1411,12 +1409,12 @@ const h = shiftHrs(todayShift);
         const isToday = annDate===td;
         const isTomorrow = annDate===addDays(td,1);
         const relLabel = isToday?' · Today':isTomorrow?' · Tomorrow':'';
-        return `<div class="card list-card" style="cursor:pointer;border-left:3px solid #534AB7;padding-left:12px" onclick="openAnnPopup('${a.id}')">
+        return `<div class="card list-card list-card-accent" onclick="openAnnPopup('${a.id}')">
           <div style="flex:1;min-width:0">
             <div class="list-title" style="font-size:.95rem">${esc(a.title)}</div>
             <div class="list-copy" style="margin-top:3px;font-size:.8rem">${dateLabel?`📅 ${esc(dateLabel)}${esc(relLabel)}`:''}${a.time?` · 🕐 ${esc(a.time)}`:''}</div>
           </div>
-          <div style="font-size:1.2rem;color:#534AB7;flex-shrink:0">›</div>
+          <div class="list-chevron">›</div>
         </div>`;
       }).join('') : `<div class="helper-note">No active announcements right now.</div>`}
     </div>`;
@@ -1440,20 +1438,20 @@ const h = shiftHrs(todayShift);
   const meetingSection = `
     <div class="section-label" style="display:flex;align-items:center;gap:6px">
       <span>📋 Team Meetings</span>
-      ${unackedCount ? `<span style="font-size:10px;background:#A32D2D;color:#fff;border-radius:10px;padding:1px 7px;font-weight:700">${unackedCount} to read</span>` : ''}
-      <span style="margin-left:auto;font-size:.78rem;font-weight:600;color:#534AB7;cursor:pointer" onclick="window.nav('teammeetings')">View all ›</span>
+      ${unackedCount ? `<span class="count-pill count-pill-red">${unackedCount} to read</span>` : ''}
+      <span class="section-link" onclick="window.nav('teammeetings')">View all ›</span>
     </div>
     <div class="info-grid" style="margin-bottom:4px">
       ${recentMeetingNotes.length ? recentMeetingNotes.slice(0,1).map(m=>{
         const mDate = m.meetingDate || m.meeting_date;
         const dateLabel = mDate ? FDS(mDate) : '';
         const isUnacked = !myAckedNoteIds.has(String(m.id));
-        return `<div class="card list-card" style="cursor:pointer;border-left:3px solid ${isUnacked?'#A32D2D':'#534AB7'};padding-left:12px" onclick="openMeetingNotePopup('${m.id}')">
+        return `<div class="card list-card list-card-accent${isUnacked?' list-card-accent-red':''}" onclick="openMeetingNotePopup('${m.id}')">
           <div style="flex:1;min-width:0">
-            <div class="list-title" style="font-size:.95rem">${esc(m.title)}${isUnacked?' <span style="font-size:.7rem;font-weight:700;color:#A32D2D;vertical-align:middle">● unread</span>':''}</div>
+            <div class="list-title" style="font-size:.95rem">${esc(m.title)}${isUnacked?' <span style="font-size:.7rem;font-weight:700;color:var(--red);vertical-align:middle">● unread</span>':''}</div>
             <div class="list-copy" style="margin-top:3px;font-size:.8rem">${dateLabel?`📅 ${esc(dateLabel)}`:''}${m.uploadedBy?` · ${esc(m.uploadedBy)}`:''}</div>
           </div>
-          <div style="font-size:1.2rem;color:#534AB7;flex-shrink:0">›</div>
+          <div class="list-chevron">›</div>
         </div>`;
       }).join('') : `<div class="helper-note">No new meeting notes.</div>`}
     </div>`;
@@ -1466,7 +1464,7 @@ const h = shiftHrs(todayShift);
   const calSection = `
     <div class="section-label" style="display:flex;align-items:center;gap:6px">
       <span>📅 Team Calendar</span>
-      <span style="margin-left:auto;font-size:.78rem;font-weight:600;color:#534AB7;cursor:pointer" onclick="window.nav('calendar')">View all ›</span>
+      <span class="section-link" onclick="window.nav('calendar')">View all ›</span>
     </div>
     <div class="info-grid" style="margin-bottom:4px">
       ${upcomingEvents.length ? upcomingEvents.slice(0,1).map(e=>{
@@ -1474,12 +1472,12 @@ const h = shiftHrs(todayShift);
         const isToday = e.date===td;
         const isTomorrow = e.date===addDays(td,1);
         const relLabel = isToday?' · Today':isTomorrow?' · Tomorrow':'';
-        return `<div class="card list-card" style="cursor:pointer;border-left:3px solid #534AB7;padding-left:12px" onclick="window.nav('calendar')">
+        return `<div class="card list-card list-card-accent" onclick="window.nav('calendar')">
           <div style="flex:1;min-width:0">
             <div class="list-title" style="font-size:.95rem">${esc(e.title)}</div>
             <div class="list-copy" style="margin-top:3px;font-size:.8rem">📅 ${esc(dateLabel)}${esc(relLabel)}${e.endDate&&e.endDate!==e.date?` – ${esc(FDS(e.endDate))}`:''}${e.time?` · 🕐 ${esc(e.time)}`:''}</div>
           </div>
-          <div style="font-size:1.2rem;color:#534AB7;flex-shrink:0">›</div>
+          <div class="list-chevron">›</div>
         </div>`;
       }).join('') : `<div class="helper-note">No upcoming events.</div>`}
     </div>`;
@@ -1493,7 +1491,7 @@ const h = shiftHrs(todayShift);
   const pendingOTSection = pendingOT.length ? `
     <div class="section-label" style="display:flex;align-items:center;gap:6px">
       <span>⏰ Overtime awaiting your response</span>
-      <span style="font-size:10px;background:#534AB7;color:#fff;border-radius:10px;padding:1px 7px;font-weight:700">${pendingOT.length}</span>
+      <span class="count-pill">${pendingOT.length}</span>
     </div>
     <div class="info-grid" style="margin-bottom:4px">
       ${pendingOT.map(o=>`
@@ -1516,7 +1514,7 @@ const h = shiftHrs(todayShift);
   const pendingWeekendSection = pendingWeekendShifts.length ? `
     <div class="section-label" style="display:flex;align-items:center;gap:6px">
       <span>🗓️ Weekend shift requests awaiting your response</span>
-      <span style="font-size:10px;background:#534AB7;color:#fff;border-radius:10px;padding:1px 7px;font-weight:700">${pendingWeekendShifts.length}</span>
+      <span class="count-pill">${pendingWeekendShifts.length}</span>
     </div>
     <div class="info-grid" style="margin-bottom:4px">
       ${pendingWeekendShifts.map(r=>`
@@ -1555,30 +1553,35 @@ ${holidayBanner}
 ${pendingOTSection}
 ${pendingWeekendSection}
 ${(typeof chatBadgeCount_ === 'function' && chatBadgeCount_() > 0) ? `
-  <div class="card" style="margin:14px 0;padding:16px 18px;border:1px solid rgba(83,74,183,.25);background:#f4f2ff;border-radius:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer" onclick="window.nav('chat')">
-    <div>
-      <div style="font-weight:700;color:#534AB7;margin-bottom:2px">💬 You have unread messages</div>
-      <div style="font-size:13px;color:#585854">${chatBadgeCount_()} chat${chatBadgeCount_()>1?'s':''} with something new.</div>
+  <div class="card card-purple card-action status-row" onclick="window.nav('chat')">
+    <span class="status-icon status-icon-purple">💬</span>
+    <div class="status-body">
+      <div class="status-title">You have unread messages</div>
+      <div class="status-sub">${chatBadgeCount_()} chat${chatBadgeCount_()>1?'s':''} with something new.</div>
     </div>
-    <div style="font-size:1.2rem;color:#534AB7">›</div>
+    <span class="status-chevron">›</span>
   </div>
 ` : ''}
 ${outstandingMC ? `
-  <div class="card card-alert" style="margin:14px 0;padding:18px;border:1px solid rgba(163,45,45,.25);background:#FCEBEB;border-radius:18px">
-    <div style="font-weight:700;color:#A32D2D;margin-bottom:6px">Medical certificate required</div>
-    <div style="font-size:14px;color:#585854;margin-bottom:12px">
-      You were marked as sick on ${esc(FDS(outstandingMC.date))}. Please upload your medical certificate when available.
+  <div class="card card-red">
+    <div class="status-row" style="margin-bottom:12px">
+      <span class="status-icon status-icon-red">📋</span>
+      <div class="status-body">
+        <div class="status-title">Medical certificate required</div>
+        <div class="status-sub">You were marked as sick on ${esc(FDS(outstandingMC.date))}. Please upload your medical certificate when available.</div>
+      </div>
     </div>
     <button class="btn btn-primary" onclick="openMC('${esc(outstandingMC.id)}','${esc(outstandingMC.date)}')">Upload medical certificate</button>
   </div>
 ` : ''}
 ${breakBanner}
-  <div class="card" style="margin:14px 0;padding:16px 18px;border:1px solid rgba(83,74,183,.2);background:#f4f2ff;border-radius:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer" onclick="window.nav('uniform')">
-    <div>
-      <div style="font-weight:700;color:#534AB7;margin-bottom:2px">🧺 Order uniform</div>
-      <div style="font-size:13px;color:#585854">Scrubs, jumpers, lab coats — submit an order any time.</div>
+  <div class="card card-purple card-action status-row" onclick="window.nav('uniform')">
+    <span class="status-icon status-icon-purple">🧺</span>
+    <div class="status-body">
+      <div class="status-title">Order uniform</div>
+      <div class="status-sub">Scrubs, jumpers, lab coats — submit an order any time.</div>
     </div>
-    <div style="font-size:1.2rem;color:#534AB7">›</div>
+    <span class="status-chevron">›</span>
   </div>
 ${annSection}
     ${meetingSection}
@@ -1589,7 +1592,7 @@ ${annSection}
         <div class="week-pill ${d.isToday?'active':''}">
           <span class="week-pill-name">${esc(d.dow)}</span>
           <span class="week-pill-num">${d.num}</span>
-          ${d.hasShift&&!d.isSick?'<span style="display:block;width:5px;height:5px;border-radius:50%;background:#534AB7;margin:3px auto 0;opacity:.5"></span>':''}
+          ${d.hasShift&&!d.isSick?'<span style="display:block;width:5px;height:5px;border-radius:50%;background:var(--purple);margin:3px auto 0;opacity:.5"></span>':''}
           ${d.isSick?'<span style="font-size:9px;display:block;margin-top:2px">🤒</span>':''}
         </div>`).join('')}
     </div>

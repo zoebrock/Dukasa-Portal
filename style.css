@@ -25,6 +25,8 @@
   --red-soft:      rgba(163,45,45,0.08);
   --amber:         #BA7517;
   --amber-soft:    rgba(186,117,23,0.10);
+  --blue:          #0C447C;
+  --blue-soft:     rgba(12,68,124,0.08);
 
   --shadow-sm:     0 2px 8px rgba(0,0,0,0.06);
   --shadow-md:     0 8px 24px rgba(0,0,0,0.08);
@@ -180,6 +182,45 @@ a { color: inherit; text-decoration: none; }
 .card-compact { padding: 13px 16px; }
 .card:active  { transform: scale(0.99); }
 .card-purple  { background: var(--purple-soft); border-color: rgba(83,74,183,0.2); }
+.card-red     { background: var(--red-soft);    border-color: rgba(163,45,45,0.2); }
+.card-green   { background: var(--green-soft);  border-color: rgba(15,110,86,0.2); }
+.card-amber   { background: var(--amber-soft);  border-color: rgba(186,117,23,0.2); }
+.card-blue    { background: var(--blue-soft);   border-color: rgba(12,68,124,0.2); }
+
+/* ── STATUS ROW (icon chip + title/subtitle, one shared pattern for
+   every status/alert/nav banner on Home instead of each one inventing
+   its own colors and layout) ──────────────────────────────────────── */
+.status-row { display: flex; align-items: center; gap: 12px; }
+.status-icon {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.05rem; flex-shrink: 0;
+}
+.status-icon-purple { background: var(--purple-soft); }
+.status-icon-red    { background: var(--red-soft); }
+.status-icon-green   { background: var(--green-soft); }
+.status-icon-amber  { background: var(--amber-soft); }
+.status-icon-blue   { background: var(--blue-soft); }
+.status-body  { flex: 1; min-width: 0; }
+.status-title { font-size: 0.92rem; font-weight: 600; color: var(--text); line-height: 1.3; }
+.status-sub   { font-size: 0.82rem; color: var(--text-2); margin-top: 2px; line-height: 1.4; }
+.status-chevron { font-size: 1.2rem; color: var(--purple); flex-shrink: 0; }
+
+/* A card whose entire body is a tap target to somewhere else — same
+   status-row content, plus a trailing chevron, pointer cursor. */
+.card-action { cursor: pointer; }
+
+/* ── SECTION HEADER LINK + COUNT PILL (the "View all ›" + badge pattern
+   repeated across every Home teaser section) ──────────────────────── */
+.section-link { margin-left: auto; font-size: 0.78rem; font-weight: 600; color: var(--purple); cursor: pointer; }
+.count-pill { font-size: 10px; background: var(--purple); color: #fff; border-radius: 10px; padding: 1px 7px; font-weight: 700; }
+.count-pill-red { background: var(--red); }
+
+/* A teaser list-card with a coloured left accent + trailing chevron —
+   the repeated pattern for a single-item preview linking to a full page. */
+.list-card-accent { border-left: 3px solid var(--purple); padding-left: 12px; cursor: pointer; }
+.list-card-accent-red { border-left-color: var(--red); }
+.list-chevron { font-size: 1.2rem; color: var(--purple); flex-shrink: 0; }
 
 /* ── BREAK CARD ──────────────────────────────────────────── */
 .break-card {
@@ -187,7 +228,7 @@ a { color: inherit; text-decoration: none; }
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   padding: 18px;
-  margin-top: 12px;
+  margin-top: 10px;
   box-shadow: var(--shadow-sm);
 }
 

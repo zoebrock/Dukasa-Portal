@@ -1385,48 +1385,57 @@ const h = shiftHrs(todayShift);
     : '';
 
   // ── ANNOUNCEMENTS ──────────────────────────────────────────
-  // Home shows the soonest few as a teaser; the dedicated Announcements page
-  // (myAnnouncements_()) is where the full list lives, including past ones —
-  // an announcement's date is descriptive (when the event is), not a
-  // visibility gate, so nothing disappears once its date passes.
-  const myAnns = myAnnouncements_()
-    .slice()
-    .sort((a,b)=>{
-      const aFuture = (a.date||'') >= td, bFuture = (b.date||'') >= td;
-      if(aFuture !== bFuture) return aFuture ? -1 : 1; // upcoming/today first, then past
-      return aFuture ? (a.date||"").localeCompare(b.date||"") : (b.date||"").localeCompare(a.date||"");
-    });
+  // Home only ever teases an ACTIVE announcement (today or upcoming) — a
+  // past one has nothing left to act on, so it's clutter here. The full
+  // history (including past) still lives on the dedicated Announcements
+  // page via "View all". With nothing active, a plain placeholder shows
+  // instead of silently surfacing the most recent past one.
+  const activeAnns = myAnnouncements_()
+    .filter(a=>{
+      const d = a.date && String(a.date).match(/^\d{4}-\d{2}-\d{2}$/) ? a.date : null;
+      return !d || d >= td; // no date at all = always active; dated ones must be today/future
+    })
+    .sort((a,b)=>(a.date||"").localeCompare(b.date||""));
 
   const annSection = `
     <div class="section-label" style="display:flex;align-items:center;gap:6px">
       <span>📣 Announcements</span>
-      ${myAnns.length ? `<span style="font-size:10px;background:#534AB7;color:#fff;border-radius:10px;padding:1px 7px;font-weight:700">${myAnns.length}</span>` : ''}
+      ${activeAnns.length ? `<span style="font-size:10px;background:#534AB7;color:#fff;border-radius:10px;padding:1px 7px;font-weight:700">${activeAnns.length}</span>` : ''}
       <span style="margin-left:auto;font-size:.78rem;font-weight:600;color:#534AB7;cursor:pointer" onclick="window.nav('announcements')">View all ›</span>
     </div>
     <div class="info-grid" style="margin-bottom:4px">
-      ${myAnns.length ? myAnns.slice(0,1).map(a=>{
+      ${activeAnns.length ? activeAnns.slice(0,1).map(a=>{
         const annDate = a.date && String(a.date).match(/^\d{4}-\d{2}-\d{2}$/) ? a.date : null;
         const dateObj = annDate ? new Date(annDate+'T00:00:00') : null;
         const dateLabel = dateObj ? dateObj.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'}) : (a.date||'');
         const isToday = annDate===td;
         const isTomorrow = annDate===addDays(td,1);
-        const isPast = annDate && annDate < td;
-        const relLabel = isToday?' · Today':isTomorrow?' · Tomorrow':isPast?' · Past':'';
+        const relLabel = isToday?' · Today':isTomorrow?' · Tomorrow':'';
         return `<div class="card list-card" style="cursor:pointer;border-left:3px solid #534AB7;padding-left:12px" onclick="openAnnPopup('${a.id}')">
           <div style="flex:1;min-width:0">
             <div class="list-title" style="font-size:.95rem">${esc(a.title)}</div>
-            <div class="list-copy" style="margin-top:3px;font-size:.8rem">📅 ${esc(dateLabel)}${esc(relLabel)}${a.time?` · 🕐 ${esc(a.time)}`:''}</div>
+            <div class="list-copy" style="margin-top:3px;font-size:.8rem">${dateLabel?`📅 ${esc(dateLabel)}${esc(relLabel)}`:''}${a.time?` · 🕐 ${esc(a.time)}`:''}</div>
           </div>
           <div style="font-size:1.2rem;color:#534AB7;flex-shrink:0">›</div>
         </div>`;
-      }).join('') : `<div class="helper-note">No announcements yet.</div>`}
+      }).join('') : `<div class="helper-note">No active announcements right now.</div>`}
     </div>`;
 
   // ── TEAM MEETINGS ─────────────────────────────────────────────
+  // Home only teases a RECENT or unread meeting note (last 14 days, or
+  // never acknowledged) — an old, already-read note is nothing new to
+  // surface here. Everything (including older notes) is still on the
+  // dedicated Team Meetings page via "View all".
+  const MEETING_RECENCY_DAYS = 14;
   const allMeetingNotes = myMeetingNotes_()
     .slice().sort((a,b)=>(b.meetingDate||b.meeting_date||'').localeCompare(a.meetingDate||a.meeting_date||''));
   const myAckedNoteIds = new Set(getList('meetingNoteAcks').filter(a=>isMyEmpId_(a.staffId)).map(a=>String(a.noteId)));
   const unackedCount = allMeetingNotes.filter(m=>!myAckedNoteIds.has(String(m.id))).length;
+  const recentMeetingNotes = allMeetingNotes.filter(m=>{
+    if(!myAckedNoteIds.has(String(m.id))) return true; // unread, however old
+    const mDate = m.meetingDate || m.meeting_date;
+    return mDate && mDate >= addDays(td, -MEETING_RECENCY_DAYS);
+  });
 
   const meetingSection = `
     <div class="section-label" style="display:flex;align-items:center;gap:6px">
@@ -1435,7 +1444,7 @@ const h = shiftHrs(todayShift);
       <span style="margin-left:auto;font-size:.78rem;font-weight:600;color:#534AB7;cursor:pointer" onclick="window.nav('teammeetings')">View all ›</span>
     </div>
     <div class="info-grid" style="margin-bottom:4px">
-      ${allMeetingNotes.length ? allMeetingNotes.slice(0,1).map(m=>{
+      ${recentMeetingNotes.length ? recentMeetingNotes.slice(0,1).map(m=>{
         const mDate = m.meetingDate || m.meeting_date;
         const dateLabel = mDate ? FDS(mDate) : '';
         const isUnacked = !myAckedNoteIds.has(String(m.id));
@@ -1446,7 +1455,7 @@ const h = shiftHrs(todayShift);
           </div>
           <div style="font-size:1.2rem;color:#534AB7;flex-shrink:0">›</div>
         </div>`;
-      }).join('') : `<div class="helper-note">No meeting notes have been posted yet.</div>`}
+      }).join('') : `<div class="helper-note">No new meeting notes.</div>`}
     </div>`;
 
   // ── TEAM CALENDAR ─────────────────────────────────────────────
@@ -1480,55 +1489,6 @@ const h = shiftHrs(todayShift);
     return {dow:d.toLocaleDateString('en-AU',{weekday:'short'}),num:d.getDate(),ds,
       hasShift:shifts.some(s=>s.date===ds), isSick:sick.some(s=>s.date===ds), isToday:ds===td};
   });
-
-  // ── TODAY'S TEAM ─────────────────────────────────────────────
-  const allStaff    = getList('staff');
-  const allShiftsRaw2 = getList('shifts').filter(s=>s.date===td&&s.published&&normaliseId_(s.empId)!==normaliseId_(emp.id));
-  const allShifts   = allShiftsRaw2.filter(s=>!(s.entryType==='leave'||s.entry_type==='leave'));
-  const allLeaveSegs2 = allShiftsRaw2.filter(s=>s.entryType==='leave'||s.entry_type==='leave');
-  const allSick     = getList('sickDays').filter(s=>s.date===td);
-  const allLeaves   = getList('leaveRequests').filter(l=>l.status==='approved'&&l.from<=td&&l.to>=td);
-
-  // Build team list — only colleagues with a shift today
-  const teamToday = allShifts.map(s=>{
-    const col = allStaff.find(x=>normaliseId_(x.id)===normaliseId_(s.empId));
-    if(!col) return null;
-    const partialSeg = allLeaveSegs2.find(seg=>seg.empId===s.empId);
-    const isSick  = !partialSeg && allSick.some(sk=>sk.empId===col.id);
-    const onLeave = !partialSeg && allLeaves.find(l=>l.empId===col.id);
-const netHrs = shiftHrs(s);
-    return {col, s, isSick, onLeave, partialSeg, netHrs};
-  }).filter(Boolean).sort((a,b)=>(a.col.first||"").localeCompare(b.col.first||""));
-
-  const teamSection = teamToday.length ? `
-    <div class="section-label">Today's team</div>
-    <div class="info-grid" style="margin-bottom:4px">
-      ${teamToday.map(({col,s,isSick,onLeave,partialSeg,netHrs})=>{
-        const initials = (col.first[0]||'')+(col.last[0]||'');
-        const statusBadge = partialSeg
-          ? ''
-          : isSick
-          ? `<span style="font-size:.72rem;background:#FCEBEB;color:#791F1F;padding:1px 7px;border-radius:10px;font-weight:600">🤒 Sick</span>`
-          : onLeave
-          ? `<span style="font-size:.72rem;background:#FAEEDA;color:#633806;padding:1px 7px;border-radius:10px;font-weight:600">🏖 ${esc(onLeave.type.replace(' Leave',''))}</span>`
-          : '';
-        const shiftLine = isSick||onLeave
-          ? `<div class="list-copy" style="text-decoration:line-through;opacity:.5">${esc(s.start)} – ${esc(s.end)}</div>`
-          : `<div class="list-copy">${esc(s.start)} – ${esc(s.end)} · ${netHrs.toFixed(1)}h</div>`;
-        const partialLine = partialSeg
-          ? `<div class="list-copy" style="color:#712B13">Partial leave - ${esc(partialSeg.leaveType||partialSeg.leave_type||partialSeg.status||'Leave')}: ${esc(partialSeg.start||'')}–${esc(partialSeg.end||'')}</div>`
-          : '';
-        return `<div class="card list-card" style="gap:10px">
-          <div style="width:34px;height:34px;border-radius:50%;background:${col.color}22;color:${col.color};display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;flex-shrink:0">${esc(initials)}</div>
-          <div style="flex:1;min-width:0">
-            <div class="list-title" style="font-size:.9rem">${esc(col.first)} ${esc(col.last)}</div>
-            ${shiftLine}
-            ${partialLine}
-          </div>
-          ${statusBadge}
-        </div>`;
-      }).join('')}
-    </div>` : '';
 
   const pendingOTSection = pendingOT.length ? `
     <div class="section-label" style="display:flex;align-items:center;gap:6px">
@@ -1623,7 +1583,6 @@ ${breakBanner}
 ${annSection}
     ${meetingSection}
     ${calSection}
-    ${teamSection}
     <div class="section-label">This week at a glance</div>
     <div class="week-strip">
       ${week.map(d=>`

@@ -1550,7 +1550,7 @@ ${annSection}
         const hrs = shiftHrs(s);
         const grossMins2 = parseTime(s.end)-parseTime(s.start);
         const totalBreak2 = grossMins2/60>8?50:grossMins2/60>=8?40:30;
-        return `<div class="card list-card">
+        return `<div class="card list-card card-action" onclick="openDayRoster('${s.date}')">
           <div>
             <div class="list-title">${dayLabel?esc(dayLabel)+', ':''} ${esc(dateLabel)}</div>
             <div class="list-copy">${esc(s.start||'?')} – ${esc(s.end||'?')} · ${totalBreak2}min break</div>

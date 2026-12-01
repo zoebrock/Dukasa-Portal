@@ -1346,14 +1346,14 @@ const h = shiftHrs(todayShift);
     })
     .sort((a,b)=>(a.date||"").localeCompare(b.date||""));
 
-  const annSection = activeAnns.length ? `
+  const annSection = `
     <div class="section-label" style="display:flex;align-items:center;gap:6px">
       <span>📣 Announcements</span>
-      <span class="count-pill">${activeAnns.length}</span>
+      ${activeAnns.length ? `<span class="count-pill">${activeAnns.length}</span>` : ''}
       <span class="section-link" onclick="window.nav('announcements')">View all ›</span>
     </div>
     <div class="info-grid" style="margin-bottom:4px">
-      ${activeAnns.slice(0,1).map(a=>{
+      ${activeAnns.length ? activeAnns.slice(0,1).map(a=>{
         const annDate = a.date && String(a.date).match(/^\d{4}-\d{2}-\d{2}$/) ? a.date : null;
         const dateObj = annDate ? new Date(annDate+'T00:00:00') : null;
         const dateLabel = dateObj ? dateObj.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'}) : (a.date||'');
@@ -1367,8 +1367,8 @@ const h = shiftHrs(todayShift);
           </div>
           <div class="list-chevron">›</div>
         </div>`;
-      }).join('')}
-    </div>` : '';
+      }).join('') : `<div class="helper-note" style="cursor:pointer" onclick="window.nav('announcements')">Nothing active right now — view past announcements ›</div>`}
+    </div>`;
 
   // ── TEAM MEETINGS ─────────────────────────────────────────────
   // Home only teases a RECENT or unread meeting note (last 14 days, or
@@ -1386,14 +1386,14 @@ const h = shiftHrs(todayShift);
     return mDate && mDate >= addDays(td, -MEETING_RECENCY_DAYS);
   });
 
-  const meetingSection = recentMeetingNotes.length ? `
+  const meetingSection = `
     <div class="section-label" style="display:flex;align-items:center;gap:6px">
       <span>📋 Team Meetings</span>
       ${unackedCount ? `<span class="count-pill count-pill-red">${unackedCount} to read</span>` : ''}
       <span class="section-link" onclick="window.nav('teammeetings')">View all ›</span>
     </div>
     <div class="info-grid" style="margin-bottom:4px">
-      ${recentMeetingNotes.slice(0,1).map(m=>{
+      ${recentMeetingNotes.length ? recentMeetingNotes.slice(0,1).map(m=>{
         const mDate = m.meetingDate || m.meeting_date;
         const dateLabel = mDate ? FDS(mDate) : '';
         const isUnacked = !myAckedNoteIds.has(String(m.id));
@@ -1404,21 +1404,21 @@ const h = shiftHrs(todayShift);
           </div>
           <div class="list-chevron">›</div>
         </div>`;
-      }).join('')}
-    </div>` : '';
+      }).join('') : `<div class="helper-note" style="cursor:pointer" onclick="window.nav('teammeetings')">Nothing new — view past meeting notes ›</div>`}
+    </div>`;
 
   // ── TEAM CALENDAR ─────────────────────────────────────────────
   const upcomingEvents = myCalendarEvents_()
     .filter(e => (e.endDate || e.date) >= td)
     .sort((a,b)=>(a.date||"").localeCompare(b.date||""));
 
-  const calSection = upcomingEvents.length ? `
+  const calSection = `
     <div class="section-label" style="display:flex;align-items:center;gap:6px">
       <span>📅 Team Calendar</span>
       <span class="section-link" onclick="window.nav('calendar')">View all ›</span>
     </div>
     <div class="info-grid" style="margin-bottom:4px">
-      ${upcomingEvents.slice(0,1).map(e=>{
+      ${upcomingEvents.length ? upcomingEvents.slice(0,1).map(e=>{
         const dateLabel = e.date ? FDS(e.date) : '';
         const isToday = e.date===td;
         const isTomorrow = e.date===addDays(td,1);
@@ -1430,16 +1430,8 @@ const h = shiftHrs(todayShift);
           </div>
           <div class="list-chevron">›</div>
         </div>`;
-      }).join('')}
-    </div>` : '';
-
-  // When none of the three teaser sections have anything live, a single
-  // quiet line replaces three empty headers+links — "nothing to show" is
-  // one fact, not three near-identical placeholders.
-  const allTeasersEmpty = !annSection && !meetingSection && !calSection;
-  const teaserCaughtUpLine = allTeasersEmpty
-    ? `<div class="helper-note" style="text-align:center;padding:4px 0 2px">You're all caught up — no announcements, meeting notes or events right now.</div>`
-    : '';
+      }).join('') : `<div class="helper-note" style="cursor:pointer" onclick="window.nav('calendar')">No upcoming events — view full calendar ›</div>`}
+    </div>`;
 
   const week = Array.from({length:7},(_,i)=>{
     const ds=addDays(ws,i); const d=new Date(ds+'T00:00:00');
@@ -1536,7 +1528,10 @@ ${outstandingMC ? `
 ${annSection}
     ${meetingSection}
     ${calSection}
-    ${teaserCaughtUpLine}
+    <div class="quiet-link-row" onclick="window.nav('uniform')">
+      <span>🧺 Order uniform</span>
+      <span class="status-chevron">›</span>
+    </div>
     <div class="section-label">This week at a glance</div>
     <div class="week-strip">
       ${week.map(d=>`
@@ -1563,10 +1558,6 @@ ${annSection}
           <div class="list-meta">${isNaN(hrs)?'':hrs.toFixed(1)+'h'}</div>
         </div>`;
       }).join(''):'<div class="helper-note">No upcoming shifts scheduled.</div>'}
-    </div>
-    <div class="quiet-link-row" onclick="window.nav('uniform')">
-      <span>🧺 Order uniform</span>
-      <span class="status-chevron">›</span>
     </div>`;
 
 }

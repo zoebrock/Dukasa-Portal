@@ -3368,8 +3368,17 @@ function otRequestCardHTML_(o) {
     o.approved !== true &&
     o.approved !== false;
 
+  // Only the staff member's OWN requests (not ones the manager initiated)
+  // can be edited/cancelled here — editing stops once a decision is made,
+  // but cancelling stays available after approval since that's exactly
+  // when it matters most (plans change after the fact).
+  const isMine = o.requestedBy !== 'manager';
+  const isPending = o.approved !== true && o.approved !== false;
+  const canEdit = isMine && isPending;
+  const canCancel = isMine && o.approved !== false;
+
   return `
-    <div class="card list-card">
+    <div class="card list-card" id="ot-card-${esc(o.id)}">
       <div style="flex:1;min-width:0">
         <div class="list-title">${esc(FDS(o.date))} · ${esc(o.start || '')} – ${esc(o.end || '')}</div>
         ${o.reason ? `<div class="list-copy">${esc(o.reason)}</div>` : ''}
@@ -3389,6 +3398,13 @@ function otRequestCardHTML_(o) {
             <button class="btn btn-secondary btn-sm" type="button" onclick="respondManagerOT('${o.id}', false)">
               Decline
             </button>
+          </div>
+        ` : ''}
+
+        ${(canEdit || canCancel) ? `
+          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+            ${canEdit ? `<button class="btn btn-secondary btn-sm" type="button" onclick="editMyOT('${o.id}')">Edit</button>` : ''}
+            ${canCancel ? `<button class="btn btn-secondary btn-sm" type="button" style="color:#A32D2D;border-color:rgba(163,45,45,.3)" onclick="cancelMyOT('${o.id}')">Cancel</button>` : ''}
           </div>
         ` : ''}
       </div>
@@ -3665,6 +3681,75 @@ async function applyApprovedOTToShift(ot) {
 
     if (error) throw error;
   }
+}
+
+// Undoes applyApprovedOTToShift's merge when an already-approved OT request
+// is cancelled by the staff member who requested it — mirrors the Manager
+// Portal's reverseOTFromShift() so the rostered shift goes back to its
+// pre-OT hours (or the standalone OT shift row is removed) instead of
+// silently keeping the extended hours after the OT itself is gone.
+async function reverseMyOTFromShift_(ot) {
+  const shifts = getList('shifts');
+  const otEmpId = String(ot.empId ?? '');
+  const otDate = String(ot.date ?? '');
+  const otId = ot.id;
+
+  const standalone = shifts.find(s =>
+    String(s.empId ?? '') === otEmpId &&
+    String(s.date ?? '') === otDate &&
+    s.isOT &&
+    String(s.otId ?? '') === String(otId)
+  );
+
+  if (standalone) {
+    const { error } = await supabase.from('shifts').delete().eq('id', standalone.id);
+    if (error) throw error;
+    return;
+  }
+
+  const s = shifts.find(x =>
+    String(x.empId ?? '') === otEmpId &&
+    String(x.date ?? '') === otDate &&
+    !x.isOT &&
+    !(x.entryType === 'leave' || x.entry_type === 'leave')
+  );
+  if (!s) return;
+
+  const annotations = Array.isArray(s.otAnnotations)
+    ? s.otAnnotations.filter(a => a.otId !== otId)
+    : [];
+
+  const origStart = s.otOriginalStart || s.start;
+  const origEnd = s.otOriginalEnd || s.end;
+
+  let newStart = origStart;
+  let newEnd = origEnd;
+  annotations.forEach(a => {
+    if (a.start && a.start < newStart) newStart = a.start;
+    if (a.end && a.end > newEnd) newEnd = a.end;
+  });
+
+  const dbRow = {
+    id: s.id,
+    emp_id: s.empId,
+    date: s.date,
+    start: newStart,
+    end: newEnd,
+    break_min: calcBreakMin(newStart, newEnd),
+    paid_break_min: s.paidBreakMin || 0,
+    role: s.role || '',
+    notes: s.notes || '',
+    published: s.published === true,
+    status: s.status || '',
+    is_ot: s.isOT || false,
+    ot_id: s.otId || null,
+    ot_original_start: annotations.length ? origStart : null,
+    ot_original_end: annotations.length ? origEnd : null,
+    ot_annotations: annotations
+  };
+
+  const { error } = await supabase.from('shifts').upsert(dbRow, { onConflict: 'id' });
+  if (error) throw error;
 }
 
 window.respondManagerOT = async function(id, accepted) {
@@ -3958,6 +4043,150 @@ gasPost({
       btn.textContent = 'Submit';
     }
     toast('Could not submit OT: ' + e.message, 'error', 5000);
+  }
+};
+
+// ── EDIT / CANCEL MY OT REQUEST ──────────────────────────────────
+window.editMyOT = function(id) {
+  const o = getList('otRequests').find(x => String(x.id) === String(id));
+  if (!o) return;
+  const c = qs('#ot-form');
+  if (!c) return;
+
+  c.innerHTML = `
+    <div class="card" style="margin-bottom:14px">
+      <div style="font-family:'DM Serif Display',Georgia,serif;font-size:1.3rem;margin-bottom:16px">Edit overtime request</div>
+
+      <div class="form-grid">
+        <div class="input-wrap">
+          <label for="ot-date">Date</label>
+          <input class="input" id="ot-date" type="date" autocomplete="off" value="${esc(o.date || '')}">
+        </div>
+
+        <div class="input-wrap">
+          <label for="ot-start">From</label>
+          <input class="input" id="ot-start" type="time" autocomplete="off" value="${esc(o.start || '')}">
+        </div>
+
+        <div class="input-wrap">
+          <label for="ot-end">To</label>
+          <input class="input" id="ot-end" type="time" autocomplete="off" value="${esc(o.end || '')}">
+        </div>
+
+        <div class="input-wrap full-span">
+          <label for="ot-reason">Reason</label>
+          <textarea class="textarea" id="ot-reason" placeholder="Why is OT needed?">${esc(o.reason || '')}</textarea>
+        </div>
+
+        <div id="ot-err" style="display:none;color:#A32D2D;font-size:.82rem" class="full-span">
+          ⚠ Please fill in date and times.
+        </div>
+
+        <div class="btn-row full-span">
+          <button type="button" class="btn btn-secondary" onclick="qs('#ot-form').innerHTML=''">Cancel</button>
+          <button type="button" class="btn btn-primary" id="ot-submit" onclick="submitOTEdit('${esc(o.id)}')">Save changes</button>
+        </div>
+      </div>
+    </div>
+  `;
+  c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+window.submitOTEdit = async function(id) {
+  const date = qs('#ot-date')?.value || '';
+  const start = qs('#ot-start')?.value || '';
+  const end = qs('#ot-end')?.value || '';
+  const reason = (qs('#ot-reason')?.value || '').trim();
+
+  const errEl = qs('#ot-err');
+  const btn = qs('#ot-submit');
+
+  if (!date || !start || !end) {
+    if (errEl) errEl.style.display = 'block';
+    return;
+  }
+
+  if (errEl) errEl.style.display = 'none';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+  }
+
+  try {
+    const { error } = await supabase
+      .from('ot_requests')
+      .update({ date, start, end, reason })
+      .eq('id', id);
+
+    if (error) throw error;
+
+    // An UPDATE blocked by an RLS policy reports success with zero rows
+    // affected, not an error — verify the change actually landed instead of
+    // optimistically claiming success and leaving the stale request to
+    // silently reappear on the next refresh.
+    const verify = await supabase.from('ot_requests').select('date,start,end,reason').eq('id', id).maybeSingle();
+    if (verify.error) throw verify.error;
+    if (!verify.data || verify.data.date !== date || verify.data.start !== start || verify.data.end !== end) {
+      throw new Error('The change did not save — please check your connection and try again.');
+    }
+
+    const fresh = await getAllData();
+    state.allData = fresh.data || {};
+
+    if (qs('#ot-form')) qs('#ot-form').innerHTML = '';
+    renderOT();
+
+    toast('OT request updated. ✓', 'success', 4000);
+
+  } catch (e) {
+    console.error('OT edit failed:', e);
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Save changes';
+    }
+    toast('Could not save changes: ' + e.message, 'error', 6000);
+  }
+};
+
+window.cancelMyOT = async function(id) {
+  const o = getList('otRequests').find(x => String(x.id) === String(id));
+  if (!o) return;
+
+  const wasApproved = o.approved === true;
+  const msg = wasApproved
+    ? 'Cancel this overtime request? Since it was already approved, your rostered shift will be restored to its original hours.'
+    : 'Cancel this overtime request?';
+  if (!confirm(msg)) return;
+
+  const card = qs('#ot-card-' + id);
+  const cancelBtn = card ? card.querySelector('button[onclick*="cancelMyOT"]') : null;
+  if (cancelBtn) { cancelBtn.disabled = true; cancelBtn.textContent = 'Cancelling…'; }
+
+  try {
+    if (wasApproved) {
+      await reverseMyOTFromShift_(o);
+    }
+
+    const { error } = await supabase.from('ot_requests').delete().eq('id', id);
+    if (error) throw error;
+
+    // A DELETE blocked by an RLS policy also reports success with zero rows
+    // affected — re-select to confirm it's actually gone before telling the
+    // staff member it worked.
+    const verify = await supabase.from('ot_requests').select('id').eq('id', id).maybeSingle();
+    if (verify.error && verify.error.code !== 'PGRST116') throw verify.error;
+    if (verify.data) throw new Error('Could not cancel this request — please try again or check your connection.');
+
+    const fresh = await getAllData();
+    state.allData = fresh.data || {};
+
+    renderOT();
+    toast('OT request cancelled.', 'success', 4000);
+
+  } catch (e) {
+    console.error('OT cancel failed:', e);
+    if (cancelBtn) { cancelBtn.disabled = false; cancelBtn.textContent = 'Cancel'; }
+    toast('Could not cancel: ' + e.message, 'error', 6000);
   }
 };
 

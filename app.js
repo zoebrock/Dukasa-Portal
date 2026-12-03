@@ -3818,6 +3818,11 @@ window.respondManagerOT = async function(id, accepted) {
       }
     }).catch(err => console.warn('OT response email failed:', err));
 
+    if (!accepted) {
+      notifyManagerOfOTEvent_('decline', ot, `${state.emp.first || ''} ${state.emp.last || ''}`.trim())
+        .catch(err => console.warn('Manager OT SMS notify failed:', err.message));
+    }
+
     const fresh = await getAllData();
     if (fresh.ok) state.allData = fresh.data || state.allData;
 
@@ -4027,6 +4032,9 @@ gasPost({
     }
   })
     .catch(err => console.warn('OT email failed:', err));
+
+    notifyManagerOfOTEvent_('request', { date, start, end }, `${state.emp.first || ''} ${state.emp.last || ''}`.trim())
+      .catch(err => console.warn('Manager OT SMS notify failed:', err.message));
 
     const fresh = await getAllData();
     state.allData = fresh.data || {};
@@ -5854,6 +5862,37 @@ async function notifyManagerOfChatMessage_(chat, msg){
     const text = renderSmsTemplatePortal_(tmpl, { manager_first_name: 'Zoe', sender_name: msg.sender_name, chat_label: chatLabel });
     await smsPost_(phone, text);
   } catch(e){ console.warn('Manager chat SMS notify failed:', e.message); }
+}
+
+// Same "text Zoe's mobile" pattern as notifyManagerOfChatMessage_ above, for
+// the two OT moments she wants a text for: a staff member submitting a new
+// OT request, and a staff member declining OT the manager herself requested.
+// Approving manager-initiated OT already emails her (sendOTDecisionEmail);
+// this adds an SMS alongside, since email alone is easy to miss in the
+// moment a roster gap needs covering.
+const DEFAULT_OT_REQUEST_SMS_TEMPLATE_ = `Hey {{manager_first_name}}! {{staff_name}} just requested OT for {{date}} ({{start}}–{{end}}) — Dukasa Manager Portal.`;
+const DEFAULT_OT_DECLINE_SMS_TEMPLATE_ = `Hey {{manager_first_name}}! {{staff_name}} declined the OT you requested for {{date}} ({{start}}–{{end}}) — Dukasa Manager Portal.`;
+
+async function notifyManagerOfOTEvent_(kind, ot, staffName){
+  try {
+    const { data, error } = await supabase.from('settings').select('*').eq('id','settings').maybeSingle();
+    if(error || !data || !data.value) return;
+    const phone = data.value.managerNotifyPhone;
+    if(!phone) return;
+
+    const tmplKey = kind === 'request' ? 'ot_request_manager_notify' : 'ot_decline_manager_notify';
+    const defaultTmpl = kind === 'request' ? DEFAULT_OT_REQUEST_SMS_TEMPLATE_ : DEFAULT_OT_DECLINE_SMS_TEMPLATE_;
+    const tmpl = (data.value.smsTemplates && data.value.smsTemplates[tmplKey]) || defaultTmpl;
+
+    const text = renderSmsTemplatePortal_(tmpl, {
+      manager_first_name: 'Zoe',
+      staff_name: staffName,
+      date: (typeof FDS === 'function' ? FDS(ot.date) : ot.date) || ot.date || '',
+      start: ot.start || '',
+      end: ot.end || ''
+    });
+    await smsPost_(phone, text);
+  } catch(e){ console.warn('Manager OT SMS notify failed:', e.message); }
 }
 
 // Manager Portal encodes a queried leave request as a small machine-readable

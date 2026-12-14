@@ -1255,13 +1255,21 @@ const outstandingMC = sick.find(s =>
       return sum + (endMs > startMs ? Math.floor((endMs-startMs)/60000) : 0);
     }, 0);
 
-  // Break rules from shift length
+  // Break rules from shift length — must match the Manager Portal's own
+  // calcBreakMin() exactly (>8h: 50, 6-8h: 40, 3-6h: 10, under 3h: none),
+  // so the same shift always gets the same break allowance everywhere.
+  // This used to treat ANY shift under 8 gross hours as a flat 30 min,
+  // which overstated the break for a short shift (e.g. 3-6h) and — more
+  // to the point of what was reported — understated it for the very
+  // common 6-8h bracket: a 7.5h rostered day was shown 30 min instead of
+  // the correct 40.
   function shiftBreakInfo(shift) {
     if(!shift) return {total:30};
     const grossHrs = (parseTime(shift.end)-parseTime(shift.start))/60;
     if(grossHrs > 8)  return {total:50};
-    if(grossHrs >= 8) return {total:40};
-    return {total:30};
+    if(grossHrs >= 6) return {total:40};
+    if(grossHrs >= 3) return {total:10};
+    return {total:0};
   }
   const breakInfo      = shiftBreakInfo(todayShift);
   const remainingMins  = Math.max(0, breakInfo.total - usedBreakMins);
@@ -3608,7 +3616,7 @@ function calcBreakMin(start, end) {
   const [sh, sm] = start.split(':').map(Number);
   const [eh, em] = end.split(':').map(Number);
   const grossHrs = ((eh * 60 + em) - (sh * 60 + sm)) / 60;
-  if (grossHrs >= 8) return 50;
+  if (grossHrs > 8) return 50;
   if (grossHrs >= 6) return 40;
   if (grossHrs >= 3) return 10;
   return 0;

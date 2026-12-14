@@ -333,16 +333,28 @@ async function getAllData() {
     leaveReason: s.leave_reason
   }));
 
-  const mappedClockEvents = (clockEvents.data || []).map(e => ({
-    ...e,
-    empId: normaliseId_(e.emp_id ?? e.empId),
-    shiftId: normaliseId_(e.shift_id ?? e.shiftId),
-    photoUrl: e.photo_url || e.photoUrl,
-    ts: e.ts || e.timestamp || e.created_at || null,
-    date: cleanDate_(e.date),
-    time: cleanTime_(e.time),
-    type: normaliseClockType_(e.type || e.eventType || e.event_type || e.action || e.clockType || e.clock_type)
-  }));
+  const mappedClockEvents = (clockEvents.data || []).map(e => {
+    const ts = e.ts || e.timestamp || e.created_at || null;
+    // A row written without its own date column (one of the Manager Portal's
+    // several insert-payload fallback shapes) must have its date derived from
+    // `ts` in LOCAL time, not by slicing the UTC ISO string — Australia is
+    // UTC+10/11, so a naive slice reads the wrong calendar date for any event
+    // between local midnight and ~10-11am (a morning clock-in would silently
+    // land on yesterday instead of today). localISO(new Date(ts)) converts
+    // back to local time first.
+    const tsDateObj = ts ? new Date(ts) : null;
+    const tsLocalDate = (tsDateObj && !isNaN(tsDateObj.getTime())) ? localISO(tsDateObj) : '';
+    return {
+      ...e,
+      empId: normaliseId_(e.emp_id ?? e.empId),
+      shiftId: normaliseId_(e.shift_id ?? e.shiftId),
+      photoUrl: e.photo_url || e.photoUrl,
+      ts,
+      date: cleanDate_(e.date) || tsLocalDate,
+      time: cleanTime_(e.time),
+      type: normaliseClockType_(e.type || e.eventType || e.event_type || e.action || e.clockType || e.clock_type)
+    };
+  });
 
   const mappedLeaveRequests = (leaveRequests.data || []).map(l => ({
     ...l,

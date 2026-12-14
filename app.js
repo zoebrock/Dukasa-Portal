@@ -1187,7 +1187,6 @@ const outstandingMC = sick.find(s =>
   const td       = today();
   const ws       = weekStart(0);
 
-  const todayShift = normalShifts.find(s=>s.date===td);
   const todayPartialLeaves = partialLeaves.filter(s=>s.date===td);
   const todaySick  = sick.find(s=>s.date===td);
   const todayLeave = leaves.find(l=>l.status==='approved'&&l.from<=td&&l.to>=td);
@@ -1199,6 +1198,36 @@ const outstandingMC = sick.find(s =>
   const ce = getList('clockEvents')
     .filter(e=>isMyEmpId_(e.empId)&&e.date===td)
     .sort((a,b)=>(a.ts||a.time||'').localeCompare(b.ts||b.time||''));
+
+  // A mid-day partial leave produces TWO separate working shift rows for
+  // today (e.g. 9-12 and 2-5 either side of the leave window), not one —
+  // picking "today's shift" with a plain .find() grabs whichever happens to
+  // come first in the array, which can be the wrong segment (wrong hours,
+  // wrong break allowance) once the person has clocked out for their leave
+  // and come back to clock in again. Resolve the segment actually "in play"
+  // right now the same way the Dukasa Clock itself does: prefer the one
+  // tagged on a still-open clock-in, else the earliest one with no clock-out
+  // tagged to it yet, else fall back to whichever segment the clock covers.
+  const todayShiftsAll = normalShifts.filter(s=>s.date===td).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+  let todayShift = todayShiftsAll[0] || null;
+  if (todayShiftsAll.length > 1) {
+    const lastClockIn = [...ce].reverse().find(e=>e.type==='clock-in');
+    const lastClockOut = [...ce].reverse().find(e=>e.type==='clock-out');
+    const stillClockedIn = lastClockIn && (!lastClockOut || (lastClockIn.ts||'') > (lastClockOut.ts||''));
+    if (stillClockedIn && lastClockIn.shiftId) {
+      todayShift = todayShiftsAll.find(s=>String(s.id)===String(lastClockIn.shiftId)) || todayShift;
+    } else {
+      const doneIds = new Set(ce.filter(e=>e.type==='clock-out'&&e.shiftId).map(e=>String(e.shiftId)));
+      const pending = todayShiftsAll.find(s=>!doneIds.has(String(s.id)));
+      if (pending) todayShift = pending;
+      else {
+        const nowT = new Date().toTimeString().slice(0,5);
+        todayShift = todayShiftsAll.find(s=>nowT>=s.start&&nowT<s.end)
+          || todayShiftsAll.find(s=>nowT<s.start)
+          || todayShiftsAll[todayShiftsAll.length-1];
+      }
+    }
+  }
 
   // Pair up break-start / break-end events chronologically
   // This correctly handles multiple breaks in one shift

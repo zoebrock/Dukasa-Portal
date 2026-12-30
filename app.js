@@ -4825,7 +4825,7 @@ const UNIFORM_CATALOG = [
     lengths:['Petite','Regular','Tall'],
     fitSizes:{ "Women's":['XXS','XS','S','M','L','XL','XXL','3XL','4XL','5XL'], "Men's":['S','M','L','XL','XXL','3XL','4XL','5XL'] },
     sizeChartByFit:{ "Women's":'scrubsWomen', "Men's":'scrubsMen' } },
-  { key:'winterFleece', name:'Winter Fleece Crewneck Jumper', price:70, sizeChart:'fleece', unisex:true, sizes:['S','M','L','XL','XXL','3XL','4XL','5XL'] },
+  { key:'winterFleece', name:'Winter Fleece Crewneck Jumper', price:70, sizeChart:'fleece', unisex:true, sizes:['S','M','L','XL','XXL','3XL','4XL','5XL'], productUrl:'https://houseofuniforms.com.au/products/the-eagle-fleece-jumper-adults?variant=45974733324589' },
   { key:'summerJumper', name:'Summer Cotton Crewneck Jumper', price:70, sizeChart:'jumperSpec', unisex:true, sizes:['S','M','L','XL','XXL','3XL','4XL'] },
   { key:'labCoat', name:'Lab Coat', price:70, types:['Pharmacist Coat','Lab Technician Coat'], sizeChart:'labCoat', sizes:['XS','S','M','L','XL','XXL','3XL'] }
 ];
@@ -4918,13 +4918,16 @@ function renderUniformCatalogCard(item){
   }
   return `
     <div class="card" style="margin-bottom:10px;${checked?'border-color:#534AB7':''}">
-      <label style="display:flex;align-items:center;gap:10px;cursor:pointer">
-        <input type="checkbox" ${checked?'checked':''} onchange="toggleUniformItem('${item.key}',this.checked)" style="width:20px;height:20px;flex-shrink:0;accent-color:#534AB7">
-        <div style="flex:1">
-          <div class="list-title" style="font-size:.95rem">${esc(item.name)}</div>
-          <div class="list-copy" style="font-size:.8rem">$${item.price} each${item.unisex?' · Unisex fit':''}</div>
-        </div>
-      </label>
+      <div style="display:flex;align-items:center;gap:10px">
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;flex:1;min-width:0">
+          <input type="checkbox" ${checked?'checked':''} onchange="toggleUniformItem('${item.key}',this.checked)" style="width:20px;height:20px;flex-shrink:0;accent-color:#534AB7">
+          <div style="flex:1;min-width:0">
+            <div class="list-title" style="font-size:.95rem">${esc(item.name)}</div>
+            <div class="list-copy" style="font-size:.8rem">$${item.price} each${item.unisex?' · Unisex fit':''}</div>
+          </div>
+        </label>
+        ${item.productUrl ? `<a href="${esc(item.productUrl)}" target="_blank" rel="noopener" style="font-size:.78rem;font-weight:600;color:#534AB7;white-space:nowrap;flex-shrink:0">View product ↗</a>` : ''}
+      </div>
       ${fieldsHtml}
     </div>
   `;

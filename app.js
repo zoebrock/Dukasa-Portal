@@ -2281,6 +2281,9 @@ window.submitLate = async function() {
     gasPost({action:'sendEmail',fn:'sendRunningLateNotification',payload})
       .catch(err => console.warn('Running-late notification email failed:', err.message));
 
+    notifyManagerOfRunningLate_(payload)
+      .catch(err => console.warn('Running-late SMS notify failed:', err.message));
+
     qs('#late-modal')?.remove();
     toast('Your manager has been notified and your timesheet has been noted. ✓','success');
   } catch(e){
@@ -4311,7 +4314,7 @@ window.openShiftAdjustmentForm = function() {
   `;
 };
 
-function updateShiftAdjustmentCurrentTimes_() {
+window.updateShiftAdjustmentCurrentTimes_ = function() {
   const sel = qs('#shiftadj-shift');
   const opt = sel?.selectedOptions?.[0];
   if (!opt) return;
@@ -5942,6 +5945,30 @@ async function notifyManagerOfOTEvent_(kind, ot, staffName){
     });
     await smsPost_(phone, text);
   } catch(e){ console.warn('Manager OT SMS notify failed:', e.message); }
+}
+
+// Same "text Zoe's mobile" pattern again — a staff member submitting a
+// Running Late report is exactly the kind of thing easy to miss in email
+// but needs to be seen immediately, so it gets an SMS with their name and
+// ETA alongside the existing email notification.
+const DEFAULT_RUNNING_LATE_SMS_TEMPLATE_ = `Hey {{manager_first_name}}! {{staff_name}} is running late today, ETA {{eta}}. Reason: {{reason}} — Dukasa Manager Portal.`;
+
+async function notifyManagerOfRunningLate_(payload){
+  try {
+    const { data, error } = await supabase.from('settings').select('*').eq('id','settings').maybeSingle();
+    if(error || !data || !data.value) return;
+    const phone = data.value.managerNotifyPhone;
+    if(!phone) return;
+
+    const tmpl = (data.value.smsTemplates && data.value.smsTemplates.running_late_manager_notify) || DEFAULT_RUNNING_LATE_SMS_TEMPLATE_;
+    const text = renderSmsTemplatePortal_(tmpl, {
+      manager_first_name: 'Zoe',
+      staff_name: payload.staffName || payload.empName || 'Staff member',
+      eta: payload.eta || '',
+      reason: payload.reason || ''
+    });
+    await smsPost_(phone, text);
+  } catch(e){ console.warn('Manager running-late SMS notify failed:', e.message); }
 }
 
 // Manager Portal encodes a queried leave request as a small machine-readable
